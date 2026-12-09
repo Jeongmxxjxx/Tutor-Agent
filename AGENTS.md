@@ -31,19 +31,25 @@
 ## 폴더 구조
 
 ```
-app.py          # Streamlit 화면만
+app.py          # Streamlit 화면만 (튜터 대화)
+pages/
+  dashboard.py  # Streamlit 화면만 (학습 대시보드·오답노트)
 prompts.py      # 모든 프롬프트 문자열
 modules/
   client.py
   llm.py        # 질문·답변 생성
   vision.py     # 이미지 글자·수식 추출
   stt.py        # STT
-  quiz.py       # 유사 퀴즈 생성
+  quiz.py       # 유사 퀴즈 생성 (4지선다 JSON)
+  analyzer.py   # 문제 과목·개념 분류, 새 문제 판단
+  history.py    # 학습 기록 저장·통계 (data/history.json)
 ```
 
 - 한 파일에 한 기능이며, 새 기능은 `modules/`에 새 파일로 만든다.
 - `OpenAI()` 클라이언트는 `client.py`에서 한 번만 생성하고 다른 모듈은 불러서 사용한다
-- `app.py`는 화면 구성과 `st.session_state` 관리만 담당한다
+- `app.py`·`pages/*.py`는 화면 구성과 `st.session_state` 관리만 담당한다
+- 사이드바 메뉴는 `.streamlit/config.toml`에서 기본 메뉴를 끄고 `st.page_link`로 직접 만든다
+- 학습 기록(`data/`)은 개인 데이터이므로 git에 올리지 않는다
 - 프롬프트 문자열은 `prompts.py`에 모으고, 모듈 안의 짧은 지시문은 예외로 허용한다
 
 ## 튜터 동작 규칙
@@ -55,6 +61,8 @@ modules/
 3. 어떤 개념을 적용해야 하는지, 어떤 순서로 접근해야 하는지 안내한다
 4. 사용자의 요청 시 전체 풀이와 정답을 제공한다
 5. 동일한 개념을 활용하는 새로운 문제를 생성한다
+6. 유사 문제는 4지선다로 내고 화면에서 채점한다. 틀린 문제는 오답노트에 저장한다
+7. 푼 문제·본 단계·퀴즈 결과를 개념별로 기록해 학습 대시보드에 보여 준다
 
 ## 오류 처리
 
@@ -96,7 +104,11 @@ modules/
 | `modules/stt.py` | `transcribe(audio, audio_name)` | `audio: bytes` 녹음 파일, `audio_name: str` 파일명 (예: `"recording.wav"`) | 인식한 텍스트 `str` |
 | `modules/vision.py` | `extract_problem(image, image_mime)` | `image: bytes` 이미지 파일, `image_mime: str` MIME 타입 (예: `"image/png"`) | 추출한 문제 텍스트 `str` |
 | `modules/llm.py` | `chat(history, stage)` | `history: list[dict]` `{"role", "content"}` 대화 기록, `stage: str` 답변 단계 | 튜터 답변 `str` |
-| `modules/quiz.py` | `generate_quiz(problem)` | `problem: str` 현재 문제 텍스트 | 유사 퀴즈 텍스트 `str` (마크다운) |
+| `modules/quiz.py` | `generate_quiz(problem)` | `problem: str` 현재 문제 텍스트 | 퀴즈 목록 `list[dict]`: `{"question", "choices"(4개), "answer"(0~3), "explanation"}` |
+| `modules/analyzer.py` | `classify_problem(problem, known_concepts)` | `problem: str`, `known_concepts: list[str]` 기존 개념 이름 | `{"subject": str, "concept": str}` |
+| `modules/analyzer.py` | `is_new_problem(problem, message)` | `problem: str` 현재 문제, `message: str` 학생 입력 | 새 문제이면 `True` |
+| `modules/history.py` | `add_problem` · `add_step` · `add_quiz_results` · `retry_wrong` · `summary` 등 | 모듈 docstring 참고 | 기록 id·통계 |
 
 - 반환값은 빈 문자열이나 `None`이 아니어야 한다. 실패하면 위 오류 처리 규칙대로 예외를 던진다.
+- `analyzer`·`history`는 부가 기능이다. `app.py`는 이 둘이 실패해도 튜터 대화를 막지 않고 기본값(미분류·기록 안 함)으로 계속한다.
 - `stage` 값은 `"hint"`(힌트), `"approach"`(풀이 방향), `"solution"`(전체 풀이와 정답), `"followup"`(이어지는 질문) 중 하나다.
