@@ -1,6 +1,9 @@
-# LLM SDK (Chat Completions / Audio Transcriptions / Audio Speech)
+# Python 3.12 (streamlit 1.67 requires Python >= 3.11)
+# Keep this file ASCII-only: pip on Korean Windows (cp949) fails on non-ASCII comments.
+
+# LLM SDK (Chat Completions / Audio Transcriptions)
 openai==1.58.1
-# .env 환경변수 로드
+# Load environment variables from .env
 python-dotenv==1.0.1
-# 웹 화면
+# Web UI
 streamlit==1.67.0

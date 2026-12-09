@@ -11,9 +11,14 @@
 
 ## 필요 패키지
 
+**Python 3.12**가 필요합니다. `streamlit==1.67.0`은 Python 3.11 미만(수업용 3.10 conda 환경 등)에 설치되지 않습니다.
+
 ```powershell
-# 가상환경 생성
-python -m venv .venv
+# 가상환경 생성 (Windows: py 런처로 3.12 지정)
+py -3.12 -m venv .venv
+
+# 가상환경 생성 (macOS / Linux)
+python3.12 -m venv .venv
 
 # 가상환경 활성화 (Windows PowerShell)
 .venv\Scripts\Activate.ps1
@@ -24,12 +29,14 @@ source .venv/bin/activate
 # 패키지 설치
 pip install -r requirements.txt
 
-# 환경변수 설정
-# .env 파일에 OPENAI_API_KEY 등록
+# 환경변수 설정: .env.example을 .env로 복사한 뒤 OPENAI_API_KEY 입력
+copy .env.example .env      # macOS / Linux: cp .env.example .env
 
 # 실행
 streamlit run app.py
 ```
+
+- OpenAI 계정에 크레딧이 없으면 모든 요청이 실패하고 화면에 "OpenAI 사용 한도를 모두 사용했습니다."가 표시됩니다. [결제 설정](https://platform.openai.com/settings/organization/billing/)에서 잔액을 확인하세요.
 
 ---
 
@@ -37,7 +44,8 @@ streamlit run app.py
 
 ```
 tutor_agent/
-├── .env                  
+├── .env                  # API 키 (git에 올리지 않음)
+├── .env.example          # .env 작성 예시
 ├── .gitignore            
 ├── requirements.txt      # 필요 패키지 목록            
 ├── README.md             
