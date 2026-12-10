@@ -66,8 +66,11 @@ def describe_error(error: Exception) -> str:
     if isinstance(error, openai.NotFoundError):
         return "요청한 모델을 찾을 수 없습니다."
     if isinstance(error, openai.RateLimitError):
-        if getattr(error, "code", None) == "insufficient_quota":
-            return "OpenAI 사용 한도를 모두 사용했습니다."
+        # 크레딧 소진은 type이 "insufficient_quota"이고, code는 "insufficient_quota" 또는
+        # "credit_balance_exhausted" 등으로 온다. 기다려도 풀리지 않으므로 속도 제한과 구분한다.
+        quota_values = {getattr(error, "type", None), getattr(error, "code", None)}
+        if quota_values & {"insufficient_quota", "credit_balance_exhausted"}:
+            return "OpenAI 사용 한도를 모두 사용했습니다. 결제 설정에서 크레딧을 확인해 주세요."
         return "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."
     if isinstance(error, openai.BadRequestError):
         return "요청을 처리할 수 없습니다. 파일 형식이나 크기를 확인하고 다시 시도해 주세요."
