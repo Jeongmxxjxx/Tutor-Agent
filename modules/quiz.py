@@ -8,48 +8,65 @@
 """
 
 import json
+import random
+import re
 
 from modules.client import get_client, MODELS
+from modules.latex import normalize_latex
 from prompts import QUIZ_SYSTEM_PROMPT, QUIZ_USER_PROMPT
 
 QUIZ_COUNT = 2      # 만들 유사 문제 수
+REQUEST_COUNT = 4   # 형식이 틀린 문항을 걸러낼 수 있도록 넉넉히 요청
 N_CHOICES = 4       # 4지선다
 MAX_TRIAL = 3       # 퀴즈 생성 최대 시도 횟수 (06주차 max_trial)
 TEMPERATURE = 0.7   # 숫자·상황을 바꿔야 하므로 힌트 답변보다 조금 높게
 
 
-def _validate(data: object) -> list[dict] | None:
-    """AI가 준 JSON이 형식에 맞으면 정리한 퀴즈 목록을, 아니면 None을 돌려준다.
+def _choice_key(choice: str) -> tuple[str, ...]:
+    """보기를 비교용으로 정리한다. 순서만 다른 답("-1, 5"와 "5, -1")은 같은 키가 된다."""
+    text = re.sub(r"[\s$]|\\[()\[\]]", "", choice)
+    text = re.sub(r"^x=", "", text)
+    parts = re.split(r",|또는|x=|(?<=[\d}])(?:와|과|and)", text)
+    return tuple(sorted(p for p in parts if p))
 
-    answer는 화면·기록에서 쓰기 쉽도록 0부터 시작하는 번호로 바꾼다.
+
+def _parse_item(item: object) -> dict | None:
+    """퀴즈 한 문항이 형식에 맞으면 정리한 dict를, 아니면 None을 돌려준다.
+
+    answer는 화면·기록에서 쓰기 쉽도록 0부터 시작하는 번호로 바꾸고,
+    정답이 한 위치에 몰리지 않도록 보기 순서를 섞는다.
     """
-    if not isinstance(data, dict) or not isinstance(data.get("quizzes"), list):
+    if not isinstance(item, dict):
+        return None
+    question = str(item.get("question") or "").strip()
+    explanation = str(item.get("explanation") or "").strip()
+    choices = item.get("choices")
+    answer = item.get("answer")
+    if not question or not explanation:
+        return None
+    if not isinstance(choices, list) or len(choices) != N_CHOICES:
+        return None
+    choices = [normalize_latex(str(c).strip()) for c in choices]
+    if not all(choices) or len({_choice_key(c) for c in choices}) != N_CHOICES:
+        return None  # 순서만 바꾼 보기 등 같은 답이 두 개면 정답이 둘이 된다
+    if isinstance(answer, bool) or not isinstance(answer, int) or not 1 <= answer <= N_CHOICES:
         return None
 
-    quizzes = []
-    for item in data["quizzes"]:
-        if not isinstance(item, dict):
-            return None
-        question = str(item.get("question") or "").strip()
-        explanation = str(item.get("explanation") or "").strip()
-        choices = item.get("choices")
-        answer = item.get("answer")
-        if not question or not explanation:
-            return None
-        if not isinstance(choices, list) or len(choices) != N_CHOICES:
-            return None
-        choices = [str(c).strip() for c in choices]
-        if not all(choices) or len(set(choices)) != N_CHOICES:
-            return None
-        if isinstance(answer, bool) or not isinstance(answer, int) or not 1 <= answer <= N_CHOICES:
-            return None
-        quizzes.append({
-            "question": question,
-            "choices": choices,
-            "answer": answer - 1,
-            "explanation": explanation,
-        })
-    return quizzes or None
+    correct = choices[answer - 1]
+    random.shuffle(choices)
+    return {
+        "question": normalize_latex(question),
+        "choices": choices,
+        "answer": choices.index(correct),
+        "explanation": normalize_latex(explanation),
+    }
+
+
+def _validate(data: object) -> list[dict]:
+    """AI가 준 JSON에서 형식에 맞는 문항만 골라 돌려준다."""
+    if not isinstance(data, dict) or not isinstance(data.get("quizzes"), list):
+        return []
+    return [q for q in map(_parse_item, data["quizzes"]) if q]
 
 
 def generate_quiz(problem: str, n_trial: int = 0, max_trial: int = MAX_TRIAL) -> list[dict]:
@@ -64,7 +81,7 @@ def generate_quiz(problem: str, n_trial: int = 0, max_trial: int = MAX_TRIAL) ->
     if not problem or not problem.strip():
         raise ValueError("퀴즈를 만들 문제가 없습니다. 먼저 문제를 입력해 주세요.")
 
-    quiz_prompt = QUIZ_USER_PROMPT.format(problem=problem.strip(), count=QUIZ_COUNT)
+    quiz_prompt = QUIZ_USER_PROMPT.format(problem=problem.strip(), count=REQUEST_COUNT)
 
     messages = [
         {"role": "system", "content": QUIZ_SYSTEM_PROMPT},
@@ -79,11 +96,11 @@ def generate_quiz(problem: str, n_trial: int = 0, max_trial: int = MAX_TRIAL) ->
         messages=messages,
     )
 
-    # 형식이 틀린 퀴즈는 다시 생성 (06주차 형식 검증 + 재시도)
+    # 형식에 맞는 문항이 모자라면 다시 생성 (06주차 형식 검증 + 재시도)
     try:
         quizzes = _validate(json.loads(response.choices[0].message.content or ""))
     except json.JSONDecodeError:
-        quizzes = None
-    if not quizzes:
+        quizzes = []
+    if len(quizzes) < QUIZ_COUNT:
         return generate_quiz(problem, n_trial + 1, max_trial)
     return quizzes[:QUIZ_COUNT]

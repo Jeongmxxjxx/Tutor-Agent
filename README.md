@@ -68,7 +68,8 @@ tutor_agent/
     ├── stt.py            # 음성 인식
     ├── quiz.py           # 유사 퀴즈 생성 (4지선다)
     ├── analyzer.py       # 문제 과목·개념 분류, 새 문제 판단
-    └── history.py        # 학습 기록 저장·통계
+    ├── history.py        # 학습 기록 저장·통계
+    └── latex.py          # 수식 표기(\(...\) → $...$) 정리
 ```
 
 ---
