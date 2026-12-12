@@ -6,6 +6,7 @@
 """
 
 from modules.client import get_client, MODELS
+from modules.latex import normalize_latex
 from prompts import TUTOR_SYSTEM_PROMPT, STAGE_PROMPTS
 
 # 0에 가까울수록 정확한 답변, 1에 가까울수록 창의적인 답변 (03주차)
@@ -41,4 +42,4 @@ def chat(history: list[dict], stage: str) -> str:
     answer = response.choices[0].message.content
     if not answer or not answer.strip():
         raise ValueError("튜터 답변을 받지 못했습니다. 다시 시도해 주세요.")
-    return answer.strip()
+    return normalize_latex(answer.strip())

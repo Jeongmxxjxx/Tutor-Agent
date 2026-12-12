@@ -43,6 +43,7 @@ modules/
   quiz.py       # 유사 퀴즈 생성 (4지선다 JSON)
   analyzer.py   # 문제 과목·개념 분류, 새 문제 판단
   history.py    # 학습 기록 저장·통계 (data/history.json)
+  latex.py      # 수식 표기 정리 (\(...\) → $...$)
 ```
 
 - 한 파일에 한 기능이며, 새 기능은 `modules/`에 새 파일로 만든다.
