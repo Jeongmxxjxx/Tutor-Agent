@@ -16,14 +16,28 @@ TUTOR_HISTORY_PATH 환경변수로 바꿀 수 있다.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
+import threading
 import uuid
 from datetime import datetime
 from pathlib import Path
 
 DEFAULT_PATH = Path(__file__).resolve().parent.parent / "data" / "history.json"
 STEP_ORDER = ("hint", "approach", "solution")
+
+# Streamlit은 접속(탭)마다 스레드로 실행된다. 읽기 → 수정 → 저장이 겹쳐 기록이 사라지지 않게 한다.
+_LOCK = threading.RLock()
+
+
+def _locked(func):
+    """기록 파일을 읽거나 고치는 함수를 한 번에 하나씩만 실행한다."""
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        with _LOCK:
+            return func(*args, **kwargs)
+    return wrapper
 
 
 def _path() -> Path:
@@ -38,6 +52,7 @@ def _new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:10]}"
 
 
+@_locked
 def load() -> dict:
     """기록 전체를 읽는다. 파일이 없으면 빈 기록을 돌려준다."""
     path = _path()
@@ -61,9 +76,13 @@ def _save(data: dict) -> None:
     """임시 파일에 쓴 뒤 바꿔치기해서, 저장 중 꺼져도 기록 파일이 깨지지 않게 한다."""
     path = _path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
+    tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex[:8]}.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    try:
+        os.replace(tmp, path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def _find(items: list[dict], item_id: str) -> dict:
@@ -86,6 +105,7 @@ def known_concepts() -> list[str]:
     return list(seen)
 
 
+@_locked
 def add_problem(problem: str, subject: str, concept: str, source: str) -> str:
     """새 문제를 기록하고 id를 돌려준다. source: "image" | "voice" | "text" """
     data = load()
@@ -103,6 +123,7 @@ def add_problem(problem: str, subject: str, concept: str, source: str) -> str:
     return problem_id
 
 
+@_locked
 def add_step(problem_id: str, stage: str) -> None:
     """문제에서 힌트·풀이 방향·정답 중 어느 단계까지 봤는지 기록한다."""
     if stage not in STEP_ORDER:
@@ -114,6 +135,7 @@ def add_step(problem_id: str, stage: str) -> None:
         _save(data)
 
 
+@_locked
 def add_quiz_results(problem_id: str | None, concept: str, quizzes: list[dict], chosen: list[int]) -> list[bool]:
     """퀴즈 채점 결과를 기록하고 문항별 정답 여부를 돌려준다."""
     if len(quizzes) != len(chosen):
@@ -141,6 +163,7 @@ def add_quiz_results(problem_id: str | None, concept: str, quizzes: list[dict], 
     return results
 
 
+@_locked
 def retry_wrong(attempt_id: str, chosen: int) -> bool:
     """오답노트에서 다시 푼 결과를 기록한다. 맞히면 해결한 오답이 된다."""
     data = load()
@@ -154,6 +177,7 @@ def retry_wrong(attempt_id: str, chosen: int) -> bool:
     return correct
 
 
+@_locked
 def clear() -> None:
     """기록을 모두 지운다. 손상되어 읽을 수 없는 파일은 지우지 않고 옆에 백업해 둔다."""
     path = _path()
