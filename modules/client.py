@@ -56,7 +56,7 @@ def describe_error(error: Exception) -> str:
     각 모듈은 오류를 그대로 raise 하거나, 사용자에게 보여줄 문장을 담아 ValueError로 raise
     """
     if isinstance(error, MissingAPIKeyError):
-        return "API 키가 없습니다."
+        return "OPENAI_API_KEY가 설정되지 않았습니다. .env 파일에 API 키를 입력한 뒤 앱을 다시 실행해 주세요."
 
     # --- OpenAI API 오류 (하위 클래스를 먼저 검사) ---
     if isinstance(error, openai.AuthenticationError):
@@ -73,6 +73,8 @@ def describe_error(error: Exception) -> str:
             return "OpenAI 사용 한도를 모두 사용했습니다. 결제 설정에서 크레딧을 확인해 주세요."
         return "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."
     if isinstance(error, openai.BadRequestError):
+        if getattr(error, "code", None) == "context_length_exceeded":
+            return "대화가 너무 길어졌습니다. '새 대화'를 눌러 다시 시작해 주세요."
         return "요청을 처리할 수 없습니다. 파일 형식이나 크기를 확인하고 다시 시도해 주세요."
     if isinstance(error, openai.APITimeoutError):
         return "응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요."
