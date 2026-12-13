@@ -49,6 +49,8 @@ def _parse_item(item: object) -> dict | None:
     choices = [normalize_latex(str(c).strip()) for c in choices]
     if not all(choices) or len({_choice_key(c) for c in choices}) != N_CHOICES:
         return None  # 순서만 바꾼 보기 등 같은 답이 두 개면 정답이 둘이 된다
+    if isinstance(answer, str) and answer.strip().isdigit():
+        answer = int(answer)  # "2"처럼 문자열로 준 번호도 받는다
     if isinstance(answer, bool) or not isinstance(answer, int) or not 1 <= answer <= N_CHOICES:
         return None
 
