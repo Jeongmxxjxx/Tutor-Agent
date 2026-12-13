@@ -12,7 +12,7 @@ import random
 import re
 
 from modules.client import get_client, MODELS
-from modules.latex import normalize_latex
+from modules.latex import escape_json_latex, normalize_latex
 from prompts import QUIZ_SYSTEM_PROMPT, QUIZ_USER_PROMPT
 
 QUIZ_COUNT = 2      # 만들 유사 문제 수
@@ -98,7 +98,7 @@ def generate_quiz(problem: str, n_trial: int = 0, max_trial: int = MAX_TRIAL) ->
 
     # 형식에 맞는 문항이 모자라면 다시 생성 (06주차 형식 검증 + 재시도)
     try:
-        quizzes = _validate(json.loads(response.choices[0].message.content or ""))
+        quizzes = _validate(json.loads(escape_json_latex(response.choices[0].message.content or "")))
     except json.JSONDecodeError:
         quizzes = []
     if len(quizzes) < QUIZ_COUNT:
