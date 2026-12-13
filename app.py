@@ -213,16 +213,44 @@ def handle_pending() -> None:
             st.session_state.error = "질문 내용을 입력하거나 이미지·음성을 첨부해 주세요."
             return
 
-        # 이미지가 오거나 현재 문제가 없으면 새 문제.
-        # 텍스트·음성만 왔으면 현재 문제와 다른 새 문제인지 AI가 판단한다 (판단 실패 시 이어지는 질문)
-        is_new_problem = action is None and (extracted is not None or not st.session_state.problem)
-        if action is None and not is_new_problem:
+        # [수정 전] 이미지가 오거나 현재 문제가 없으면 무조건 새 문제로 처리했다.
+        #   - 첫 입력이 "안녕하세요" 같은 인사여도 문제로 기록되어 대시보드의 '푼 문제' 수에 들어갔다.
+        #   - 풀던 문제의 내 풀이를 사진으로 올려도 새 문제로 바뀌어 현재 문제가 초기화됐다.
+        # # 이미지가 오거나 현재 문제가 없으면 새 문제.
+        # # 텍스트·음성만 왔으면 현재 문제와 다른 새 문제인지 AI가 판단한다 (판단 실패 시 이어지는 질문)
+        # is_new_problem = action is None and (extracted is not None or not st.session_state.problem)
+        # if action is None and not is_new_problem:
+        #     with st.spinner("질문을 확인하는 중..."):
+        #         is_new_problem = try_module("analyzer", "is_new_problem", st.session_state.problem, text, default=False)
+        #
+        # content = text
+        # if extracted is not None:
+        #     content = f"[사진에서 인식한 문제]\n{extracted}" + (f"\n\n{text}" if text else "")
+        # [수정 후] 경우를 나눠 판단한다. (버튼 클릭(action)은 전과 같이 새 문제가 아니다)
+        #   1) 현재 문제가 없고 사진이 왔다          → 새 문제 (전과 같음)
+        #   2) 현재 문제가 없고 텍스트·음성만 왔다    → analyzer.is_problem()으로 인사·잡담인지 판단.
+        #      문제가 아니면 기록하지 않고 튜터가 대화로만 답한다. (판단 실패 시 전처럼 새 문제)
+        #   3) 현재 문제가 있다                      → 사진이 와도 analyzer.is_new_problem()으로 판단.
+        #      사진 속 내용이 현재 문제의 풀이면 이어지는 질문이 된다.
+        #      (판단 실패 시 전과 같이 사진은 새 문제, 텍스트·음성은 이어지는 질문)
+        photo_text = f"{extracted}\n\n{text}".strip() if extracted is not None else text
+        if action is not None:
+            is_new_problem = False
+        elif not st.session_state.problem:
+            is_new_problem = True
+            if extracted is None:
+                with st.spinner("질문을 확인하는 중..."):
+                    is_new_problem = try_module("analyzer", "is_problem", text, default=True)
+        else:
             with st.spinner("질문을 확인하는 중..."):
-                is_new_problem = try_module("analyzer", "is_new_problem", st.session_state.problem, text, default=False)
+                is_new_problem = try_module("analyzer", "is_new_problem", st.session_state.problem, photo_text,
+                                            default=extracted is not None)
 
+        # [수정 후] 사진이 이어지는 질문(내 풀이 등)이면 LLM이 새 문제로 오해하지 않게 머리말을 바꾼다.
         content = text
         if extracted is not None:
-            content = f"[사진에서 인식한 문제]\n{extracted}" + (f"\n\n{text}" if text else "")
+            label = "[사진에서 인식한 문제]" if is_new_problem else "[학생이 올린 사진의 내용]"
+            content = f"{label}\n{extracted}" + (f"\n\n{text}" if text else "")
 
         # 실패 시 되돌릴 상태
         prev = (st.session_state.problem, st.session_state.problem_start, set(st.session_state.steps),

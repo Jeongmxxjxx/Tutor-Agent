@@ -8,7 +8,7 @@
 import json
 
 from modules.client import get_client, MODELS
-from prompts import CLASSIFY_PROMPT, NEW_PROBLEM_PROMPT
+from prompts import CLASSIFY_PROMPT, IS_PROBLEM_PROMPT, NEW_PROBLEM_PROMPT
 
 SUBJECTS = ("수학", "물리", "화학", "생명과학", "지구과학", "국어", "영어", "사회", "기타")
 MAX_KNOWN = 50  # 프롬프트에 넣을 기존 개념 이름 최대 개수
@@ -45,6 +45,14 @@ def classify_problem(problem: str, known_concepts: list[str]) -> dict:
     if not concept:
         raise ValueError("문제의 개념을 분류하지 못했습니다.")
     return {"subject": subject if subject in SUBJECTS else "기타", "concept": concept[:40]}
+
+
+def is_problem(message: str) -> bool:
+    """현재 문제가 없을 때, 학생의 첫 입력이 풀 문제·학습 질문인지(인사·잡담이 아닌지) 판단한다."""
+    if not message or not message.strip():
+        return False
+    data = _ask_json(IS_PROBLEM_PROMPT.format(message=message.strip()))
+    return data.get("is_problem") is not False
 
 
 def is_new_problem(problem: str, message: str) -> bool:

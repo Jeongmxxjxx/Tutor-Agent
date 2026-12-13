@@ -7,7 +7,7 @@
     from prompts import VISION_SYSTEM_PROMPT, VISION_USER_PROMPT  # vision.py
     from prompts import STT_PROMPT                                # stt.py
     from prompts import QUIZ_SYSTEM_PROMPT, QUIZ_USER_PROMPT      # quiz.py
-    from prompts import CLASSIFY_PROMPT, NEW_PROBLEM_PROMPT       # analyzer.py
+    from prompts import CLASSIFY_PROMPT, IS_PROBLEM_PROMPT, NEW_PROBLEM_PROMPT  # analyzer.py
 """
 
 # ---------------------------------------------------------------------------
@@ -168,6 +168,20 @@ CLASSIFY_PROMPT = """\
 - subject는 수학, 물리, 화학, 생명과학, 지구과학, 국어, 영어, 사회, 기타 중 하나로 쓴다.
 - concept는 학생이 복습할 단위가 되는 짧은 명사구로 쓴다. (예: 이차방정식, 등가속도 운동, 확률의 덧셈정리)
 - 기록된 개념 중 같은 개념이 있으면 그 이름을 글자 그대로 다시 쓴다."""
+
+# 사용법: IS_PROBLEM_PROMPT.format(message=학생_입력)
+IS_PROBLEM_PROMPT = """\
+학생이 AI 튜터에게 대화를 시작하며 아래와 같이 입력했다.
+
+[학생의 입력]
+{message}
+
+이 입력이 튜터와 함께 풀 '문제'나 '학습 질문'인지 판단해 줘.
+풀어야 할 문제, 개념·공식에 대한 질문이면 true다.
+인사, 잡담, 사용법 질문, 뜻을 알 수 없는 입력이면 false다.
+
+[출력 형식] 아래 JSON 객체 하나만 출력한다.
+{{"is_problem": true 또는 false}}"""
 
 # 사용법: NEW_PROBLEM_PROMPT.format(problem=현재_문제, message=학생_입력)
 NEW_PROBLEM_PROMPT = """\

@@ -107,6 +107,7 @@ modules/
 | `modules/llm.py` | `chat(history, stage)` | `history: list[dict]` `{"role", "content"}` 대화 기록, `stage: str` 답변 단계 | 튜터 답변 `str` |
 | `modules/quiz.py` | `generate_quiz(problem)` | `problem: str` 현재 문제 텍스트 | 퀴즈 목록 `list[dict]`: `{"question", "choices"(4개), "answer"(0~3), "explanation"}` |
 | `modules/analyzer.py` | `classify_problem(problem, known_concepts)` | `problem: str`, `known_concepts: list[str]` 기존 개념 이름 | `{"subject": str, "concept": str}` |
+| `modules/analyzer.py` | `is_problem(message)` | `message: str` 현재 문제가 없을 때의 학생 입력 | 문제·학습 질문이면 `True`, 인사·잡담이면 `False` |
 | `modules/analyzer.py` | `is_new_problem(problem, message)` | `problem: str` 현재 문제, `message: str` 학생 입력 | 새 문제이면 `True` |
 | `modules/history.py` | `add_problem` · `add_step` · `add_quiz_results` · `retry_wrong` · `summary` 등 | 모듈 docstring 참고 | 기록 id·통계 |
 
