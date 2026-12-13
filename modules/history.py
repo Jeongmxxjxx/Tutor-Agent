@@ -43,9 +43,17 @@ def load() -> dict:
     path = _path()
     if not path.exists():
         return {"problems": [], "quiz_attempts": []}
-    data = json.loads(path.read_text(encoding="utf-8"))
+    broken = ValueError("학습 기록 파일이 손상되어 읽을 수 없습니다. 학습 대시보드에서 기록을 초기화해 주세요.")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise broken from e
+    if not isinstance(data, dict):
+        raise broken
     data.setdefault("problems", [])
     data.setdefault("quiz_attempts", [])
+    if not isinstance(data["problems"], list) or not isinstance(data["quiz_attempts"], list):
+        raise broken
     return data
 
 
@@ -147,7 +155,12 @@ def retry_wrong(attempt_id: str, chosen: int) -> bool:
 
 
 def clear() -> None:
-    """기록을 모두 지운다."""
+    """기록을 모두 지운다. 손상되어 읽을 수 없는 파일은 지우지 않고 옆에 백업해 둔다."""
+    path = _path()
+    try:
+        load()
+    except ValueError:
+        os.replace(path, path.with_name(f"{path.stem}.broken-{datetime.now():%Y%m%d-%H%M%S}{path.suffix}"))
     _save({"problems": [], "quiz_attempts": []})
 
 

@@ -37,6 +37,13 @@ def clear_history() -> None:
         st.session_state.dashboard_error = describe_error(e)
 
 
+def render_reset() -> None:
+    """기록 초기화. 기록 파일이 손상돼 통계를 못 읽을 때도 쓸 수 있어야 한다."""
+    with st.expander("기록 초기화"):
+        confirm = st.checkbox("학습 기록과 오답노트를 모두 지우는 데 동의합니다. 되돌릴 수 없습니다.")
+        st.button("모든 기록 지우기", disabled=not confirm, on_click=clear_history, type="secondary")
+
+
 # ---------------------------------------------------------------------------
 # 화면
 # ---------------------------------------------------------------------------
@@ -55,6 +62,7 @@ try:
     stats = history.summary()
 except Exception as e:
     st.error(describe_error(e))
+    render_reset()
     st.stop()
 
 if stats["problem_count"] == 0 and stats["quiz_total"] == 0:
@@ -151,6 +159,4 @@ with tab_recent:
 
 # --- 기록 초기화 -----------------------------------------------------------
 st.divider()
-with st.expander("기록 초기화"):
-    confirm = st.checkbox("학습 기록과 오답노트를 모두 지우는 데 동의합니다. 되돌릴 수 없습니다.")
-    st.button("모든 기록 지우기", disabled=not confirm, on_click=clear_history, type="secondary")
+render_reset()
