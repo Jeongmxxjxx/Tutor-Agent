@@ -135,8 +135,14 @@ def grade_quiz(index: int) -> None:
 
     message["chosen"] = chosen
     message["content"] = quiz_to_text(quizzes, chosen)
-    try_module("history", "add_quiz_results", message.get("problem_id"), message.get("concept") or "미분류",
-               quizzes, chosen, notice="채점 결과를 학습 기록에 저장하지 못했습니다.")
+    # [수정 전] 저장 결과를 확인하지 않아, 저장에 실패해도 화면에 "오답노트에 저장했어요"가 나왔다.
+    # try_module("history", "add_quiz_results", message.get("problem_id"), message.get("concept") or "미분류",
+    #            quizzes, chosen, notice="채점 결과를 학습 기록에 저장하지 못했습니다.")
+    # [수정 후] 저장 성공 여부를 message["saved"]에 남긴다. (실패하면 try_module이 기본값 None을 돌려준다)
+    #           render_quiz()가 이 값을 보고 저장됐을 때만 안내 문구를 보여 준다.
+    results = try_module("history", "add_quiz_results", message.get("problem_id"), message.get("concept") or "미분류",
+                         quizzes, chosen, notice="채점 결과를 학습 기록에 저장하지 못했습니다.")
+    message["saved"] = results is not None
 
 
 # ---------------------------------------------------------------------------
@@ -342,7 +348,11 @@ def render_quiz(index: int, message: dict) -> None:
         st.markdown("\n".join(lines))
         with st.expander("해설"):
             st.markdown(q["explanation"])
-    if n_correct < len(quizzes):
+    # [수정 전] 틀린 문제가 있으면 저장 성공 여부와 관계없이 항상 안내 문구를 보여 줬다.
+    # if n_correct < len(quizzes):
+    #     st.caption("틀린 문제는 학습 대시보드의 오답노트에 저장했어요.")
+    # [수정 후] grade_quiz()가 남긴 message["saved"]가 True일 때(실제로 저장됐을 때)만 보여 준다.
+    if n_correct < len(quizzes) and message.get("saved"):
         st.caption("틀린 문제는 학습 대시보드의 오답노트에 저장했어요.")
 
 
