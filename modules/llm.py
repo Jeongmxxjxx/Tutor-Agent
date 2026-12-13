@@ -12,6 +12,8 @@ from prompts import TUTOR_SYSTEM_PROMPT, STAGE_PROMPTS
 # 0에 가까울수록 정확한 답변, 1에 가까울수록 창의적인 답변 (03주차)
 # 문제 풀이 튜터이므로 낮게 설정
 TEMPERATURE = 0.2
+# 한 문제로 대화가 길어져도 비용·컨텍스트 한도를 넘지 않도록 최근 메시지만 보낸다
+MAX_HISTORY = 20
 
 
 def chat(history: list[dict], stage: str) -> str:
@@ -29,6 +31,9 @@ def chat(history: list[dict], stage: str) -> str:
     messages = [
         {"role": "system", "content": TUTOR_SYSTEM_PROMPT + "\n\n" + STAGE_PROMPTS[stage]},
     ]
+    # 첫 메시지(문제)는 항상 남기고, 나머지는 최근 것만 보낸다
+    if len(history) > MAX_HISTORY:
+        history = history[:1] + history[-(MAX_HISTORY - 1):]
     for message in history:
         messages.append({"role": message["role"], "content": message["content"]})
 
