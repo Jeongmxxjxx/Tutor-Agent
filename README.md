@@ -47,7 +47,7 @@ streamlit run app.py
 ## 폴더 구조
 
 ```
-tutor_agent/
+Tutor-Agent/
 ├── .env                  # API 키 (git에 올리지 않음)
 ├── .env.example          # .env 작성 예시
 ├── .gitignore            
