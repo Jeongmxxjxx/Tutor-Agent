@@ -26,6 +26,7 @@ from pathlib import Path
 
 DEFAULT_PATH = Path(__file__).resolve().parent.parent / "data" / "history.json"
 STEP_ORDER = ("hint", "approach", "solution")
+UNCLASSIFIED = "미분류"  # 분류에 실패한 문제의 개념 이름
 
 # Streamlit은 접속(탭)마다 스레드로 실행된다. 읽기 → 수정 → 저장이 겹쳐 기록이 사라지지 않게 한다.
 _LOCK = threading.RLock()
@@ -97,10 +98,10 @@ def _find(items: list[dict], item_id: str) -> dict:
 # ---------------------------------------------------------------------------
 
 def known_concepts() -> list[str]:
-    """지금까지 기록된 개념 이름 (최근 순, 중복 없이)"""
+    """지금까지 기록된 개념 이름 (최근 순, 중복 없이). 분류에 실패한 '미분류'는 뺀다."""
     seen: dict[str, None] = {}
     for p in reversed(load()["problems"]):
-        if p.get("concept"):
+        if p.get("concept") and p["concept"] != UNCLASSIFIED:
             seen.setdefault(p["concept"], None)
     return list(seen)
 
@@ -206,12 +207,12 @@ def summary() -> dict:
         })
 
     for p in problems:
-        r = row(p.get("concept") or "미분류", p.get("subject") or "기타")
+        r = row(p.get("concept") or UNCLASSIFIED, p.get("subject") or "기타")
         r["problems"] += 1
         r["solution_viewed"] += "solution" in p["steps"]
         r["last_at"] = max(r["last_at"], p["created_at"])
     for a in attempts:
-        r = row(a.get("concept") or "미분류")
+        r = row(a.get("concept") or UNCLASSIFIED)
         r["quiz_total"] += 1
         r["quiz_correct"] += a["correct"]
         r["wrong_open"] += not a["resolved"]
